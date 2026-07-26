@@ -279,6 +279,18 @@
   .sel .clr:hover{color:var(--bad);border-color:var(--bad)}
   .sel .busyclr{margin-top:6px;color:var(--muted);border-color:var(--border-strong)}
   .sel .empty2{font-size:13px;color:var(--muted);padding:6px 0}
+  .calbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+  .calbox .lt{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);font-weight:650;margin-bottom:8px}
+  .calbox .dates{display:flex;gap:8px}
+  .calbox .df{flex:1;min-width:0}
+  .calbox .df span{display:block;font-size:10px;color:var(--faint);margin-bottom:3px}
+  .calbox input[type=date]{width:100%;box-sizing:border-box;font-family:var(--mono);font-size:12px;padding:6px 7px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink)}
+  .calbox .gcal{margin-top:10px;width:100%;appearance:none;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;background:var(--accent);color:#fff;font-weight:700;font-size:13px;padding:10px;border-radius:var(--r-sm);cursor:pointer}
+  .calbox .gcal:hover{filter:brightness(1.06)}
+  .calbox .gcal:disabled{opacity:.5;cursor:not-allowed;filter:none}
+  .calbox .hint{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
+  .calbox .hint a{color:var(--accent-ink);font-weight:650}
+  .calbox .hint.done{color:var(--accent-ink)}
 
   @media (max-width:760px){
     aside.rail{position:fixed;inset:53px 0 auto 0;z-index:15;width:100%;height:auto;max-height:74vh;
@@ -291,7 +303,7 @@
     body *{visibility:hidden}
     .ttmodal.on,.ttmodal.on *{visibility:visible}
     .ttmodal{position:absolute}
-    .ttm-head .tbtn,.ttm-head .ttbtn,.sel .clr,.selrow .srm{display:none}
+    .ttm-head .tbtn,.ttm-head .ttbtn,.sel .clr,.selrow .srm,.calbox{display:none}
   }
 </style>
 
@@ -384,6 +396,15 @@
       <div id="selList"></div>
       <button class="clr" id="selClear">Clear courses</button>
       <button class="clr busyclr" id="busyClear" hidden>Clear busy slots</button>
+      <div class="calbox">
+        <span class="lt">Add to calendar</span>
+        <div class="dates">
+          <label class="df"><span>Semester starts</span><input type="date" id="calStart"></label>
+          <label class="df"><span>Semester ends</span><input type="date" id="calEnd"></label>
+        </div>
+        <button class="gcal" id="calExport">🗓&nbsp; Add to Google Calendar</button>
+        <div class="hint" id="calHint">Downloads an <code>.ics</code> file with every selected course as a weekly recurring event. <a href="https://calendar.google.com/calendar/u/0/r/settings/export" target="_blank" rel="noopener">Open Google Calendar import →</a></div>
+      </div>
     </div>
   </div>
 </div>
@@ -645,6 +666,7 @@
   }
   function refreshPlanner(){
     const n=selected.size;const badge=$('ttBadge');badge.textContent=n;badge.hidden=n===0;
+    $('calExport').disabled=n===0;
     const occ=occupancy();
     const clashCells=GROUPS.filter(sl=>(occ[sl]||[]).length+(blocked.has(sl)?1:0)>1);
     const clashKeys=new Set();clashCells.forEach(sl=>(occ[sl]||[]).forEach(s=>clashKeys.add(keyOf(s.code,s.oi))));
@@ -667,6 +689,86 @@
   function openTT(){$('ttModal').classList.add('on');$('ttModal').setAttribute('aria-hidden','false');refreshPlanner();}
   function closeTT(){$('ttModal').classList.remove('on');$('ttModal').setAttribute('aria-hidden','true');}
   $('ttOpen').onclick=openTT;$('ttClose').onclick=closeTT;$('ttPrint').onclick=()=>window.print();
+
+  // ---- Google Calendar (.ics) export ----
+  const CAL_K='asc_tt_dates_v1';
+  const BYDAY={Mon:'MO',Tue:'TU',Wed:'WE',Thu:'TH',Fri:'FR',Sat:'SA',Sun:'SU'};
+  const DOWIDX={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};      // JS Date.getDay()
+  const pz=n=>String(n).padStart(2,'0');
+  const icsEsc=s=>String(s==null?'':s).replace(/\\/g,'\\\\').replace(/[;,]/g,m=>'\\'+m).replace(/\r?\n/g,'\\n');
+  // fold lines to <=75 octets per RFC 5545 (crude byte-safe split at 73 chars)
+  const fold=l=>{let o='';while(l.length>73){o+=l.slice(0,73)+'\r\n ';l=l.slice(73);}return o+l;};
+  const firstOnOrAfter=(d,dow)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+((dow-x.getDay()+7)%7));return x;};
+
+  function defaultDates(){
+    // sensible IITB-style semester window; fully user-editable below
+    const now=new Date(),y=now.getFullYear(),autumn=now.getMonth()>=5; // Jun+ => autumn sem
+    return autumn?{start:`${y}-07-20`,end:`${y}-11-21`}:{start:`${y}-01-05`,end:`${y}-04-30`};
+  }
+  function loadDates(){let d;try{d=JSON.parse(localStorage.getItem(CAL_K));}catch(e){}if(!d||!d.start||!d.end)d=defaultDates();
+    $('calStart').value=d.start;$('calEnd').value=d.end;}
+  function saveDates(){try{localStorage.setItem(CAL_K,JSON.stringify({start:$('calStart').value,end:$('calEnd').value}));}catch(e){}}
+
+  function buildICS(){
+    const start=$('calStart').value,end=$('calEnd').value;
+    if(!start||!end)return {err:'Please set both semester start and end dates.'};
+    const sd=new Date(start+'T00:00:00'),ed=new Date(end+'T00:00:00');
+    if(isNaN(sd)||isNaN(ed)||ed<sd)return {err:'End date must be on or after the start date.'};
+    // RRULE UNTIL is in UTC: 23:59:59 IST on the end date == 18:29:59Z same day
+    const until=`${ed.getFullYear()}${pz(ed.getMonth()+1)}${pz(ed.getDate())}T182959Z`;
+    const now=new Date(),stamp=`${now.getUTCFullYear()}${pz(now.getUTCMonth()+1)}${pz(now.getUTCDate())}T${pz(now.getUTCHours())}${pz(now.getUTCMinutes())}${pz(now.getUTCSeconds())}Z`;
+    const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ASC Course Explorer//Timetable//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+      'BEGIN:VTIMEZONE','TZID:Asia/Kolkata','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0530','TZOFFSETTO:+0530','TZNAME:IST','END:STANDARD','END:VTIMEZONE'];
+    let ev=0,skipped=0;
+    for(const s of [...selected.values()].sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}))){
+      const o=s.c.offerings[s.oi],mts=o.meetings||[];
+      if(!mts.length){skipped++;continue;}
+      const sec=(o.div||'').trim();
+      mts.forEach((m,mi)=>{
+        const dow=DOWIDX[m.day];if(dow==null)return;
+        const [sh,sm]=m.start.split(':'),[eh,em]=m.end.split(':');
+        const f=firstOnOrAfter(sd,dow);
+        const dt=`${f.getFullYear()}${pz(f.getMonth()+1)}${pz(f.getDate())}`;
+        const uid=`${s.code}-${s.oi}-${m.cell}`.replace(/[^A-Za-z0-9-]/g,'')+`@asc-iitb`;
+        ev++;
+        L.push('BEGIN:VEVENT',
+          `UID:${uid}`,
+          `DTSTAMP:${stamp}`,
+          fold(`SUMMARY:${icsEsc(s.code+' — '+s.c.name)}`),
+          `DTSTART;TZID=Asia/Kolkata:${dt}T${sh}${sm}00`,
+          `DTEND;TZID=Asia/Kolkata:${dt}T${eh}${em}00`,
+          `RRULE:FREQ=WEEKLY;BYDAY=${BYDAY[m.day]};UNTIL=${until}`);
+        if(m.venue)L.push(fold(`LOCATION:${icsEsc(m.venue)}`));
+        const desc=[sec&&('Section: '+sec),'Slot '+offGroups(o).join(' '),
+          o.instructors&&o.instructors.length&&('Instructor(s): '+o.instructors.join(', ')),
+          'Added from ASC Course Explorer'].filter(Boolean).join('\n');
+        L.push(fold(`DESCRIPTION:${icsEsc(desc)}`));
+        L.push('END:VEVENT');
+      });
+    }
+    L.push('END:VCALENDAR');
+    if(!ev)return {err:'None of your selected courses have a scheduled slot to export.'};
+    return {ics:L.join('\r\n')+'\r\n',events:ev,courses:selected.size,skipped};
+  }
+
+  function exportICS(){
+    const hint=$('calHint');
+    const r=buildICS();
+    if(r.err){hint.className='hint';hint.innerHTML='⚠ '+esc(r.err);return;}
+    const blob=new Blob([r.ics],{type:'text/calendar;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='iitb-timetable.ics';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    hint.className='hint done';
+    hint.innerHTML=`✓ Downloaded <b>iitb-timetable.ics</b> — ${r.events} weekly event${r.events===1?'':'s'} across ${r.courses} course${r.courses===1?'':'s'}.`+
+      (r.skipped?` (${r.skipped} offering${r.skipped===1?'':'s'} had no fixed slot and were skipped.)`:'')+
+      `<br>Now open <a href="https://calendar.google.com/calendar/u/0/r/settings/export" target="_blank" rel="noopener">Google Calendar → Import</a> and choose this file.`;
+  }
+  loadDates();
+  $('calStart').addEventListener('change',saveDates);
+  $('calEnd').addEventListener('change',saveDates);
+  $('calExport').onclick=exportICS;
   $('selClear').onclick=()=>{selected.clear();update();};
   $('busyClear').onclick=()=>{blocked.clear();update();};
   $('selList').addEventListener('click',e=>{const b=e.target.closest('.srm');if(!b)return;const k=b.dataset.rm,i=k.lastIndexOf('§');selected.delete(keyOf(k.slice(0,i),+k.slice(i+1)));update();});

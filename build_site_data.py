@@ -60,6 +60,29 @@ def parse_cells(raw):
     return sorted(cells)
 
 
+_DAYS = "Mon|Tue|Wed|Thu|Fri|Sat|Sun"
+_MEET = re.compile(
+    rf"({_DAYS})-(\w+)-(\d{{2}}):(\d{{2}}):\d{{2}}-(\d{{2}}):(\d{{2}}):\d{{2}}-"
+    rf"(.*?)(?=\s+(?:{_DAYS})-\w+-\d{{2}}:|\s*$)")
+
+
+def parse_meetings(raw):
+    """Structured per-meeting schedule for calendar export.
+
+    Each element: {day, cell, start:'HH:MM', end:'HH:MM', venue}. One offering
+    typically has several weekly meetings (e.g. slot 1 -> Mon/Tue/Thu)."""
+    if not raw:
+        return []
+    out = []
+    for m in _MEET.finditer(raw):
+        day, cell, sh, sm, eh, em, ven = m.groups()
+        ven = re.sub(r"Class Room :|Room No\.?", "", ven or "")
+        ven = re.sub(r"\s+", " ", ven).strip(" :-")
+        out.append({"day": day, "cell": cell,
+                    "start": f"{sh}:{sm}", "end": f"{eh}:{em}", "venue": ven})
+    return out
+
+
 def level_of(code):
     m = re.search(r"(\d)\d{2,}", code)
     return int(m.group(1)) * 100 if m else 0
@@ -87,6 +110,7 @@ def main():
             "row": r["Type"], "instructors": instr,
             "slot": clean_slot(r["Slot"]),
             "cells": parse_cells(r["Slot"]),
+            "meetings": parse_meetings(r["Slot"]),
             "div": r["Division"], "limit": r["Registration Limit"],
             "biometric": bool(r["Biometric Attendance Enabled?"].strip()),
         })

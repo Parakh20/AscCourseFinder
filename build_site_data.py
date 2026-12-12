@@ -186,9 +186,6 @@ def main():
     # ---- merge + course-level summary ----
     out = []
     for code, c in courses.items():
-        # drop IDC design studio courses that have no timetable slot
-        if c["deptPrefix"] == "ID,DE,DEP" and not any(o["cells"] for o in c["offerings"]):
-            continue
         cr = credits.get(code)
         c["credits"] = cr["credits"] if cr else None
         c["ltps"] = [cr["L"], cr["T"], cr["P"], cr["S"]] if cr else None

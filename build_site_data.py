@@ -123,7 +123,7 @@ def main():
                      if g in GP and g not in ("FF", "FR"))
         graded = sum(n for g, n in dist.items() if g in GP)
         grades[r["Course Code"].strip()].append({
-            "year": r["Year"], "sec": r["Section"],
+            "year": r["Year"], "sem": r["Semester"], "sec": r["Section"],
             "total": int(r["Total Graded"] or 0), "dist": dist,
             "median": median_gp(dist),
             "passRate": round(100 * passed / graded) if graded else None,

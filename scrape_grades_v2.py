@@ -13,7 +13,9 @@ PRIMARY = [("2024", "2"), ("2025", "2")]          # Spring 2025, Spring 2026
 # Used only for courses with no primary-term data (new / autumn-only / older):
 FALLBACK = [("2025", "1"), ("2024", "1"), ("2023", "2"), ("2023", "1"),
             ("2022", "2"), ("2022", "1"), ("2021", "2"), ("2021", "1"),
-            ("2020", "2"), ("2020", "1"), ("2019", "2"), ("2019", "1")]
+            ("2020", "2"), ("2020", "1"), ("2019", "2"), ("2019", "1"),
+            *[(str(y), sm) for y in range(2018, 2009, -1) for sm in ("2", "1")],
+            *[(str(y), sm) for y in range(2025, 2018, -1) for sm in ("3", "4")]]
 WORKERS = 6
 CACHE = "grade_cache"
 COOKIE = os.environ["ASC_COOKIE"]  # full Cookie header from a logged-in ASC session
@@ -47,6 +49,8 @@ def fetch(code, year, sem):
     })
     with urllib.request.urlopen(req, timeout=60) as r:
         html = r.read().decode("utf-8", "replace")
+    if "hcaptcha" in html.lower():
+        raise SystemExit("ASC session expired (login page returned) - refresh ASC_COOKIE")
     with open(p, "w", encoding="utf-8") as f:
         f.write(html)
     return html

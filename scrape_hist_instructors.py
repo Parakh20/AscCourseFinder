@@ -7,11 +7,12 @@ import json, os, re, sys, time, urllib.parse, urllib.request
 from bs4 import BeautifulSoup
 from scrape_courses import DEPTS
 
-# Must cover the terms used by scrape_grades_v2.py (primary + fallback).
-TERMS = [("2024", "2"), ("2025", "2"), ("2025", "1"), ("2024", "1"),
-         ("2023", "2"), ("2023", "1"), ("2022", "2"), ("2022", "1"),
-         ("2021", "2"), ("2021", "1"), ("2020", "2"), ("2020", "1"),
-         ("2019", "2"), ("2019", "1")]
+import csv
+# Terms/departments to fetch = those that actually have grade rows (run scrape_grades_v2.py first).
+NEEDED = {}                               # (year, sem) -> set of dept prefixes
+for _r in csv.DictReader(open("iitb_grade_sectionwise.csv")):
+    NEEDED.setdefault((_r["Year"], _r["Semester"]), set()).add(_r["Department Prefix"])
+TERMS = sorted(NEEDED, reverse=True)
 EXTRA_DEPTS = [("CM,CMS", "Centre for Climate Studies")]  # existed in past terms
 CACHE = "histinstr_cache"
 
@@ -67,6 +68,7 @@ def main():
     for year, sem in TERMS:
         key = term_key(year, sem)
         for deptcd, name in DEPTS + EXTRA_DEPTS:
+            if deptcd not in NEEDED[(year, sem)]: continue
             try:
                 rows = parse_rows(fetch(deptcd, year, sem))
             except Exception as e:

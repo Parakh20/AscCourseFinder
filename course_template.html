@@ -595,16 +595,17 @@
     const tags=[c.type,c.category&&c.category.replace(/\.$/,''),c.level?c.level+'-level':''].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('');
     // one group per past term; key = '2025' for Spring (sem 2) of that academic year, '2025s1' for Autumn
     const termKey=r=>r.sem==='2'?r.year:r.year+'s'+r.sem;
-    const termLabel=k=>k.endsWith('s1')?`Autumn ${k.slice(0,4)}`:`Spring ${+k+1}`;
+    const termSem=k=>k.length>4?+k.slice(5):2, termYr=k=>+k.slice(0,4);
+    const termLabel=k=>{const y=termYr(k),m=termSem(k);return m===1?`Autumn ${y}`:m===3?`Summer ${y+1}`:m===4?`Winter AY ${y}–${String(y+1).slice(2)}`:`Spring ${y+1}`;};
     const byYear={};c.grades.forEach(r=>{(byYear[termKey(r)]=byYear[termKey(r)]||[]).push(r);});
-    const ghtml=c.grades.length?Object.keys(byYear).sort((a,b)=>(+b.slice(0,4)*2+(b.endsWith('s1')?0:1))-(+a.slice(0,4)*2+(a.endsWith('s1')?0:1))).map(y=>{
+    const ghtml=c.grades.length?Object.keys(byYear).sort((a,b)=>(termYr(b)*4+termSem(b))-(termYr(a)*4+termSem(a))).map(y=>{
       const rows=byYear[y].slice().sort((a,b)=>a.sec.localeCompare(b.sec,undefined,{numeric:true}));
       const d={};rows.forEach(r=>{for(const k in r.dist)d[k]=(d[k]||0)+r.dist[k];});
       let tot=0;for(const k in d)tot+=d[k];
       const hi=(c.histInstr&&c.histInstr[y])||{};
       return `<div class="gyear"><div class="gy">${termLabel(y)} · ${tot} graded</div>${breakdownInner(d)}<div class="gsub">By section</div>${rows.map(r=>gradeRowHTML(r,hi[r.sec])).join('')}</div>`;
     }).join('')
-      :`<div class="nohist">No grade history found in any term since 2019 — likely a new course.</div>`;
+      :`<div class="nohist">No grade history found in any past term — likely a new course.</div>`;
     drawer.innerHTML=`
       <div class="dhead"><button class="dclose" id="dclose" aria-label="Close">✕</button>
         <span class="dcode">${esc(c.code)}</span><h2 class="dtitle">${esc(c.name)}</h2>

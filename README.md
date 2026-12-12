@@ -1,7 +1,7 @@
 # ASC Course Explorer — IIT Bombay (Spring 2026–27)
 
 A single-file, offline-capable web app to explore running courses, per-section
-grade-distribution history (past semesters back to 2019), and plan a clash-free timetable.
+grade-distribution history (Autumn, Spring and Summer terms back to 2010), and plan a clash-free timetable.
 
 **Live site:** https://devilevil100.github.io/asc-courses/
 

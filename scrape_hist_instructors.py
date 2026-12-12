@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Scrape section-wise instructor names for 2024 & 2025 (Sem 1) from RunningCourses.
+"""Scrape section-wise instructor names for 2024 & 2025 (Sem 2) from RunningCourses.
 Output: hist_instructors.json = {code: {year: {section: "Name, Name"}}}
 Section key uses 'ALL' for the blank-division main lecture (matches grade data)."""
 import json, os, re, sys, time, urllib.parse, urllib.request
 from bs4 import BeautifulSoup
 from scrape_courses import DEPTS
 
-YEARS = ["2024", "2025"]; SEM = "1"; CACHE = "histinstr_cache"
-COOKIE = "JSESSIONID=A626A683DD6F7A80B3CAEA64819627EF; _ga=GA1.3.1012964073.1782648462"
+YEARS = ["2024", "2025"]; SEM = "2"; CACHE = "histinstr_cache"
+COOKIE = os.environ["ASC_COOKIE"]
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/150.0.0.0 Safari/537.36")
 
@@ -36,12 +36,14 @@ def fetch(deptcd, year):
 
 def parse_rows(html):
     """course rows: [Sr,Type,Code,Name,CType,Cat,Instr,Venue,Slot,Div,...] (14 cols)."""
-    tables = BeautifulSoup(html, "lxml").find_all("table")
+    tables = [t for t in BeautifulSoup(html, "lxml").find_all("table")
+              if t.find("tr") and "Course Code" in t.find("tr").get_text()
+              and "Sr no" in t.find("tr").get_text()]
     if not tables: return []
     rows = []
     for r in tables[0].find_all("tr"):
         cells = r.find_all(["td", "th"], recursive=False)
-        if len(cells) != 14: continue
+        if len(cells) not in (13, 14): continue
         txt = [c.get_text(" ", strip=True) for c in cells]
         if txt[0].isdigit(): rows.append(txt)
     return rows

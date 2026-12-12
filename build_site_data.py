@@ -91,7 +91,7 @@ def level_of(code):
 def main():
     # ---- courses ----
     courses = {}
-    for r in csv.DictReader(open("iitb_courses_2026_sem1.csv")):
+    for r in csv.DictReader(open("iitb_courses_2026_sem2.csv")):
         code = r["Course Code"].strip()
         c = courses.get(code)
         if not c:

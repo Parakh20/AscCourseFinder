@@ -311,7 +311,7 @@
   <header class="top">
     <div class="brand">
       <div class="wm">ASC <b>Course&nbsp;Explorer</b> <span class="ramp" id="ramp" aria-hidden="true"></span></div>
-      <div class="sub">IIT Bombay · Autumn 2026 · grade history from 2024–2025 Sem&nbsp;1</div>
+      <div class="sub">IIT Bombay · Spring 2026–27 · grade history from Spring 2025 &amp; 2026</div>
     </div>
     <button class="tbtn railtoggle" id="railBtn" aria-label="Toggle filters">☰</button>
     <div class="stat"><span class="n" id="statCourses">—</span><span class="l">courses</span></div>
@@ -451,7 +451,7 @@
   const byCode=new Map(courses.map(c=>[c.code,c]));
   const selected=new Map();            // key -> {code,oi,c}
   const blocked=new Set();             // manually filled slot-cells
-  const SEL_K='asc_tt_sem1_v2', BLK_K='asc_tt_block_v3';
+  const SEL_K='asc_tt_sem2_v1', BLK_K='asc_tt_block_v3';
   const keyOf=(code,oi)=>code+'§'+oi;
   const firstSlotOff=c=>c.offerings.findIndex(o=>o.cells.length);
   const courseSel=c=>{for(const s of selected.values())if(s.code===c.code)return true;return false;};
@@ -590,9 +590,9 @@
       const d={};rows.forEach(r=>{for(const k in r.dist)d[k]=(d[k]||0)+r.dist[k];});
       let tot=0;for(const k in d)tot+=d[k];
       const hi=(c.histInstr&&c.histInstr[y])||{};
-      return `<div class="gyear"><div class="gy">${y} · Semester 1 · ${tot} graded</div>${breakdownInner(d)}<div class="gsub">By section</div>${rows.map(r=>gradeRowHTML(r,hi[r.sec])).join('')}</div>`;
+      return `<div class="gyear"><div class="gy">Spring ${+y+1} · ${tot} graded</div>${breakdownInner(d)}<div class="gsub">By section</div>${rows.map(r=>gradeRowHTML(r,hi[r.sec])).join('')}</div>`;
     }).join('')
-      :`<div class="nohist">No 2024–2025 Sem 1 grade history — likely a new or first-time course.</div>`;
+      :`<div class="nohist">No Spring 2025/2026 grade history — likely a new or first-time course.</div>`;
     drawer.innerHTML=`
       <div class="dhead"><button class="dclose" id="dclose" aria-label="Close">✕</button>
         <span class="dcode">${esc(c.code)}</span><h2 class="dtitle">${esc(c.name)}</h2>
@@ -611,7 +611,7 @@
           ${c.remarks&&c.remarks.length?`<div class="prqnote">${c.remarks.map(esc).join('  ·  ')}</div>`:''}
         </div>`:''}
         ${c.desc?`<details class="descwrap" open><summary>Course description<span class="chev">▾</span></summary><div class="descbody">${esc(c.desc).replace(/\n/g,'<br>')}</div></details>`:`<div class="nodesc">No course description is published for this course on ASC.</div>`}
-        <div class="sec"><h4>Sections · Autumn 2026</h4>${c.offerings.map((o,oi)=>offHTML(o,oi)).join('')}</div>
+        <div class="sec"><h4>Sections · Spring 2026–27</h4>${c.offerings.map((o,oi)=>offHTML(o,oi)).join('')}</div>
         <div class="sec"><h4>Grades &amp; instructors by year</h4>${ghtml}</div>
       </div>`;
     $('dclose').onclick=closeDrawer;
@@ -691,7 +691,7 @@
   $('ttOpen').onclick=openTT;$('ttClose').onclick=closeTT;$('ttPrint').onclick=()=>window.print();
 
   // ---- Google Calendar (.ics) export ----
-  const CAL_K='asc_tt_dates_v1';
+  const CAL_K='asc_tt_dates_v2';
   const BYDAY={Mon:'MO',Tue:'TU',Wed:'WE',Thu:'TH',Fri:'FR',Sat:'SA',Sun:'SU'};
   const DOWIDX={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};      // JS Date.getDay()
   const pz=n=>String(n).padStart(2,'0');
@@ -702,8 +702,8 @@
 
   function defaultDates(){
     // sensible IITB-style semester window; fully user-editable below
-    const now=new Date(),y=now.getFullYear(),autumn=now.getMonth()>=5; // Jun+ => autumn sem
-    return autumn?{start:`${y}-07-20`,end:`${y}-11-21`}:{start:`${y}-01-05`,end:`${y}-04-30`};
+    const now=new Date(),m=now.getMonth(),y=now.getFullYear()+(m>=5?1:0); // Jun+ => upcoming spring
+    return {start:`${y}-01-05`,end:`${y}-04-30`};
   }
   function loadDates(){let d;try{d=JSON.parse(localStorage.getItem(CAL_K));}catch(e){}if(!d||!d.start||!d.end)d=defaultDates();
     $('calStart').value=d.start;$('calEnd').value=d.end;}

@@ -9,12 +9,11 @@ import csv, os, re, sys, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from bs4 import BeautifulSoup
 
-SEMESTER = "1"
+SEMESTER = "2"
 YEARS = ["2024", "2025"]
 WORKERS = 6
 CACHE = "grade_cache"
-COOKIE = ("JSESSIONID=B6252B6B19F5F9CEF82ABE1632E042A8; "
-          "_ga=GA1.3.1012964073.1782648462")
+COOKIE = os.environ["ASC_COOKIE"]  # full Cookie header from a logged-in ASC session
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36")
 REFERER = ("https://asc.iitb.ac.in/academic/Grading/statistics/"
@@ -83,7 +82,7 @@ def parse_sections(txt):
 def main():
     os.makedirs(CACHE, exist_ok=True)
     codes = {}
-    for r in csv.DictReader(open("iitb_courses_2026_sem1.csv")):
+    for r in csv.DictReader(open("iitb_courses_2026_sem2.csv")):
         c = r["Course Code"].replace(" ", "")
         if c not in codes:
             codes[c] = (r["Department Prefix"], r["Department"],

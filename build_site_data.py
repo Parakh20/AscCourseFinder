@@ -234,9 +234,17 @@ def main():
             '<title>ASC Course Explorer · IIT Bombay</title>'
             '<style>*{margin:0}body{background:#ECEBF1}</style></head><body>\n')
     tmpl = open("course_template.html").read()
-    data = json.dumps(payload, separators=(",", ":"))
+    # Split bulky drawer-only fields into a second block so first render is lighter.
+    details = {c["code"]: {k: c[k] for k in ("desc", "histInstr") if c.get(k)}
+               for c in payload["courses"]}
+    core = dict(payload, courses=[{k: v for k, v in c.items()
+                                   if k not in ("desc", "histInstr")}
+                                  for c in payload["courses"]])
+    data = json.dumps(core, separators=(",", ":"))
+    ddata = json.dumps({k: v for k, v in details.items() if v}, separators=(",", ":"))
     with open("index.html", "w") as f:
-        f.write(head + tmpl.replace("__DATA__", data) + "\n</body></html>\n")
+        f.write(head + tmpl.replace("__DATA__", data).replace("__DETAILS__", ddata)
+                + "\n</body></html>\n")
 
     print(f"{len(out)} courses, "
           f"{sum(len(c['grades']) for c in out)} grade rows -> site_data.json + index.html")

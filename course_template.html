@@ -189,6 +189,7 @@
   .pexpr.eq{background:var(--surface-2);color:var(--muted);border-color:var(--border)}
   .consent{font-size:12.5px;color:var(--muted)}
   .prqnote{font-size:11.5px;color:var(--faint);line-height:1.45;margin-top:4px}
+  .loadmsg{grid-column:1/-1;padding:40px 8px;color:var(--muted,#777);font-size:14px}
   .descwrap{margin-bottom:20px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);overflow:hidden}
   .descwrap>summary{cursor:pointer;list-style:none;padding:11px 14px;font-size:12.5px;font-weight:650;color:var(--ink);display:flex;justify-content:space-between;align-items:center;user-select:none}
   .descwrap>summary::-webkit-details-marker{display:none}
@@ -369,7 +370,7 @@
         <div class="count"><b id="resN">0</b> courses shown</div>
         <div class="hint" id="rhint"></div>
       </div>
-      <div class="grid" id="grid"></div>
+      <div class="grid" id="grid"><p class="loadmsg">Loading courses…</p></div>
       <div class="empty" id="empty" hidden><b>No courses match.</b><br>Try clearing a filter — or tick “Show courses that clash with my timetable.”</div>
     </main>
   </div>
@@ -419,6 +420,10 @@
 (function(){
   const DATA=JSON.parse(document.getElementById('cdata').textContent);
   const courses=DATA.courses;
+  // Descriptions and historical instructors live in a second JSON block placed after this script,
+  // so the page can render before those ~1 MB have downloaded.
+  let DETAILS={},detailsReady=false;
+  const det=c=>DETAILS[c.code]||{};
   const $=id=>document.getElementById(id);
 
   const GC={AA:'#12A15A',AB:'#54B46B',AC:'#6CBB68',AD:'#7FBE65',AP:'#63B76C',BB:'#8FC163',BC:'#C2CD54',
@@ -602,7 +607,7 @@
       const rows=byYear[y].slice().sort((a,b)=>a.sec.localeCompare(b.sec,undefined,{numeric:true}));
       const d={};rows.forEach(r=>{for(const k in r.dist)d[k]=(d[k]||0)+r.dist[k];});
       let tot=0;for(const k in d)tot+=d[k];
-      const hi=(c.histInstr&&c.histInstr[y])||{};
+      const hi=(det(c).histInstr||{})[y]||{};
       return `<div class="gyear"><div class="gy">${termLabel(y)} · ${tot} graded</div>${breakdownInner(d)}<div class="gsub">By section</div>${rows.map(r=>gradeRowHTML(r,hi[r.sec])).join('')}</div>`;
     }).join('')
       :`<div class="nohist">No grade history found in any past term — likely a new course.</div>`;
@@ -623,7 +628,7 @@
           ${c.consent?`<div class="prq"><span class="prqlbl">Consent</span><div class="prqx"><span class="consent">Instructor consent may be required</span></div></div>`:''}
           ${c.remarks&&c.remarks.length?`<div class="prqnote">${c.remarks.map(esc).join('  ·  ')}</div>`:''}
         </div>`:''}
-        ${c.desc?`<details class="descwrap" open><summary>Course description<span class="chev">▾</span></summary><div class="descbody">${esc(c.desc).replace(/\n/g,'<br>')}</div></details>`:`<div class="nodesc">No course description is published for this course on ASC.</div>`}
+        ${det(c).desc?`<details class="descwrap" open><summary>Course description<span class="chev">▾</span></summary><div class="descbody">${esc(det(c).desc).replace(/\n/g,'<br>')}</div></details>`:(detailsReady?`<div class="nodesc">No course description is published for this course on ASC.</div>`:`<div class="nodesc">Loading description…</div>`)}
         <div class="sec"><h4>Sections · Spring 2026–27</h4>${c.offerings.map((o,oi)=>offHTML(o,oi)).join('')}</div>
         <div class="sec"><h4>Grades &amp; instructors by year</h4>${ghtml}</div>
       </div>`;
@@ -838,5 +843,14 @@
     document.documentElement.setAttribute('data-theme',next);};
 
   load();buildGrid();render();refreshPlanner();
+
+  function loadDetails(){
+    const el=document.getElementById('ddata');
+    try{DETAILS=el?JSON.parse(el.textContent):{};}catch(e){console.error('details parse failed',e);}
+    detailsReady=true;
+    if(drawerCourse)openDrawer(drawerCourse);   // refresh an already-open drawer
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadDetails);else loadDetails();
 })();
 </script>
+<script id="ddata" type="application/json">__DETAILS__</script>

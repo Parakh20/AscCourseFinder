@@ -354,6 +354,7 @@
 
       <div class="divide"></div>
       <label class="check"><input type="checkbox" id="onlyG"> Only courses with grade history</label>
+      <label class="check" title="ASC no longer publishes attendance policy. Based on the biometric-attendance flag from Autumn 2026; new courses are listed."><input type="checkbox" id="noBio"> No attendance policy (no biometric attendance)</label>
       <label class="check"><input type="checkbox" id="showClash"> Show courses that clash with my timetable</label>
       <button class="reset" id="reset">Reset all filters</button>
 
@@ -506,13 +507,14 @@
   const slotGrid=$('slotGrid');
   slotGrid.innerHTML=GROUPS.map(s=>`<button class="slotchip" type="button" data-slot="${s}">${s}</button>`).join('');
 
-  const state={q:'',depts:new Set(),type:'',minor:'',sort:'code',onlyG:false,slots:new Set(),showClash:false};
+  const state={q:'',depts:new Set(),type:'',minor:'',sort:'code',onlyG:false,noBio:false,slots:new Set(),showClash:false};
 
   function passes(c,filled){
     if(state.depts.size&&!state.depts.has(c.deptPrefix))return false;
     if(state.type&&c.type!==state.type)return false;
     if(state.minor){const m=minorMap.get(state.minor);if(!m||!m.set.has(ncode(c)))return false;}
     if(state.onlyG&&!c.grades.length)return false;
+    if(state.noBio&&c.bio)return false;
     if(state.slots.size&&!c.offerings.some(o=>offGroups(o).some(g=>state.slots.has(g))))return false;
     if(state.q){const q=state.q.toLowerCase();if(!(c.code+' '+c.name+' '+c.instructors.join(' ')).toLowerCase().includes(q))return false;}
     if(!state.showClash && !courseSel(c) && !courseFree(c,filled))return false;   // hide timetable clashes
@@ -597,7 +599,7 @@
   }
   function openDrawer(c){
     drawerCourse=c;
-    const tags=[c.type,c.category&&c.category.replace(/\.$/,''),c.level?c.level+'-level':''].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('');
+    const tags=[c.type,c.category&&c.category.replace(/\.$/,''),c.level?c.level+'-level':'',c.bio?'Biometric attendance (Autumn 2026)':''].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('');
     // one group per past term; key = '2025' for Spring (sem 2) of that academic year, '2025s1' for Autumn
     const termKey=r=>r.sem==='2'?r.year:r.year+'s'+r.sem;
     const termSem=k=>k.length>4?+k.slice(5):2, termYr=k=>+k.slice(0,4);
@@ -820,6 +822,7 @@
   minorSel.onchange=e=>{state.minor=e.target.value;updateMinorNote();render();};
   $('sort').onchange=e=>{state.sort=e.target.value;render();};
   $('onlyG').onchange=e=>{state.onlyG=e.target.checked;render();};
+  $('noBio').onchange=e=>{state.noBio=e.target.checked;render();};
   $('showClash').onchange=e=>{state.showClash=e.target.checked;render();};
   slotGrid.addEventListener('click',e=>{
     const b=e.target.closest('.slotchip');if(!b)return;
@@ -831,8 +834,8 @@
   });
   $('slotClear').onclick=()=>{state.slots.clear();slotGrid.querySelectorAll('.slotchip.on').forEach(x=>x.classList.remove('on'));$('slotCnt').textContent='';$('slotClear').hidden=true;render();};
   $('reset').onclick=()=>{
-    Object.assign(state,{q:'',type:'',minor:'',sort:'code',onlyG:false,showClash:false});state.depts.clear();state.slots.clear();
-    $('q').value='';typeSel.value='';minorSel.value='';updateMinorNote();$('sort').value='code';$('onlyG').checked=false;$('showClash').checked=false;
+    Object.assign(state,{q:'',type:'',minor:'',sort:'code',onlyG:false,noBio:false,showClash:false});state.depts.clear();state.slots.clear();
+    $('q').value='';typeSel.value='';minorSel.value='';updateMinorNote();$('sort').value='code';$('onlyG').checked=false;$('noBio').checked=false;$('showClash').checked=false;
     deptList.querySelectorAll('input:checked').forEach(x=>x.checked=false);$('deptCnt').textContent='';$('deptClear').hidden=true;
     slotGrid.querySelectorAll('.slotchip.on').forEach(x=>x.classList.remove('on'));$('slotCnt').textContent='';$('slotClear').hidden=true;
     render();

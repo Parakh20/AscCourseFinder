@@ -183,6 +183,12 @@ def main():
     except FileNotFoundError:
         pass
 
+    # ---- biometric-attendance flag carried over from Autumn 2026 ----
+    try:
+        bio_codes = set(json.load(open("biometric_autumn2026.json")))
+    except FileNotFoundError:
+        bio_codes = set()
+
     # ---- merge + course-level summary ----
     out = []
     for code, c in courses.items():
@@ -206,6 +212,7 @@ def main():
         c["medGP"] = median_gp(agg)                          # course-wide median
         c["gradedN"] = sum(v for k, v in agg.items() if k in GP)
         c["nInstr"] = len(c["instructors"])
+        c["bio"] = code in bio_codes   # biometric attendance in Autumn 2026 (ASC dropped the column)
         out.append(c)
 
     out.sort(key=lambda x: (x["deptPrefix"], x["code"]))
